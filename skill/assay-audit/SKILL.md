@@ -73,6 +73,24 @@ Rules:
 Outputs: `report.html` (findings, figures, tables), `findings.json`, CSV tables, `provenance.json`
 (file hashes, config, versions).
 
+### 5b. Dose-response data (EC50 / IC50): run the triage too
+If the experiment has concentration series, also run
+`python drc_triage.py --data audit/tidy.csv --config audit/drc_config.json --out audit/drc`
+with
+```json
+{"controls": {"zero": ["DMSO"], "full": ["MAX_CONTROL"]}, "conc_unit": "uM",
+ "reference": "REFERENCE_COMPOUND", "efficacy_threshold": 20, "max_ci_fold": 10}
+```
+- `zero` = vehicle wells (0 % effect); `full` = full-effect control (100 %). Activation (EC50)
+  and inhibition (IC50) are handled the same way, because every plate is normalised to its own controls.
+- Each curve gets ACCEPT / PARTIAL / INACTIVE / REVIEW. Potencies are reported with a 95 % CI and
+  with ">" or "<" when they lie beyond the tested range. Never report a bare number for INACTIVE or
+  for an extrapolated EC50.
+- A run whose reference compound is out of range fails as a whole. Report the reference MSR.
+- For every REVIEW curve, open its raw wells. Typical causes: a bell shape (look for precipitate,
+  toxicity, or a fluorescence artefact at top doses), an outlier recurring at the same concentration
+  (dilution error in the source plate), runs that disagree (compound stability or a different stock).
+
 ### 6. Investigate every critical finding and warning in the raw data
 The script flags; you decide. For each flag, go back to the source file and determine whether it is
 real, and why. Typical follow-ups:

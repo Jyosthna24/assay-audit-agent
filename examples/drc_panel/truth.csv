@@ -1,0 +1,12 @@
+condition,expected_verdict,true_logIC50,what
+cmpd01,ACCEPT,-7.0,"clean, IC50 100 nM"
+cmpd02,ACCEPT,-6.0,"clean, IC50 1 uM"
+cmpd03,ACCEPT,-8.0,"clean, IC50 10 nM"
+cmpd04,INACTIVE,,no activity
+cmpd05,PARTIAL,-6.5,"partial inhibitor, max 35%"
+cmpd06,REVIEW,-4.0,"IC50 100 uM, above top concentration"
+cmpd07,REVIEW,,bell-shaped: full inhibition then loss at top doses
+cmpd08,REVIEW,-6.5,one outlier well near the IC50 in every run
+cmpd09,REVIEW,-6.5,Hill slope 6
+cmpd10,REVIEW,,runs disagree ~100-fold
+REF,ACCEPT,-6.7,"reference, IC50 200 nM; run 5 shifted 10-fold"

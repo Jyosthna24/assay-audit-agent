@@ -1,0 +1,7 @@
+{
+  "controls": {"zero": ["DMSO"], "full": ["MAX_INH"]},
+  "conc_unit": "uM",
+  "reference": "REF",
+  "efficacy_threshold": 20,
+  "max_ci_fold": 10
+}
