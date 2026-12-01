@@ -1,0 +1,9 @@
+{
+  "title": "Synthetic 96-well dose-response screen with 10 planted problems",
+  "value_label": "% activity",
+  "replicate_unit": "plate",
+  "controls": {"negative": ["DMSO"], "positive": ["REF_activator"]},
+  "plate_format": 96,
+  "comparisons": [["DMSO", "cmpdA"], ["DMSO", "cmpdE"]],
+  "dose_response": {"group_by": "condition", "fit_per": "pooled"}
+}

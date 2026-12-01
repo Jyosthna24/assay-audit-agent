@@ -1,0 +1,472 @@
+[
+  {
+    "severity": "critical",
+    "check": "design.control_absent",
+    "message": "Plates without the positive control 'REF_activator': these plates cannot be QC'd or normalised against it.",
+    "evidence": {},
+    "affected": [
+      "P8"
+    ]
+  },
+  {
+    "severity": "critical",
+    "check": "wells.conflicting_condition",
+    "message": "The same plate and well carries more than one condition: a swapped or mislabelled sample, or two plates sharing a name.",
+    "evidence": {
+      "examples": {
+        "('P2', 'C5')": [
+          "cmpdB",
+          "cmpdA"
+        ]
+      }
+    },
+    "affected": []
+  },
+  {
+    "severity": "critical",
+    "check": "provenance.shared_values",
+    "message": "Different groups share identical measurement values. Independent measurements should not repeat exactly, so these 'plates' or conditions are probably copies, re-analyses or random splits of the same data, and are NOT independent replicates.",
+    "evidence": {
+      "pairs": [
+        {
+          "group_a": "P1 | DMSO",
+          "group_b": "P7 | DMSO",
+          "shared_values": 8,
+          "fraction_of_smaller": 1.0
+        },
+        {
+          "group_a": "P1 | REF_activator",
+          "group_b": "P7 | REF_activator",
+          "shared_values": 8,
+          "fraction_of_smaller": 1.0
+        },
+        {
+          "group_a": "P1 | cmpdA",
+          "group_b": "P7 | cmpdA",
+          "shared_values": 16,
+          "fraction_of_smaller": 1.0
+        },
+        {
+          "group_a": "P1 | cmpdB",
+          "group_b": "P7 | cmpdB",
+          "shared_values": 16,
+          "fraction_of_smaller": 1.0
+        },
+        {
+          "group_a": "P1 | cmpdC",
+          "group_b": "P7 | cmpdC",
+          "shared_values": 16,
+          "fraction_of_smaller": 1.0
+        },
+        {
+          "group_a": "P1 | cmpdD",
+          "group_b": "P7 | cmpdD",
+          "shared_values": 16,
+          "fraction_of_smaller": 1.0
+        },
+        {
+          "group_a": "P1 | cmpdE",
+          "group_b": "P7 | cmpdE",
+          "shared_values": 16,
+          "fraction_of_smaller": 1.0
+        }
+      ]
+    },
+    "affected": [
+      "P1",
+      "P7"
+    ]
+  },
+  {
+    "severity": "critical",
+    "check": "provenance.identical_means",
+    "message": "Different plates have exactly the same mean for one or more conditions: the same data entered twice under different plate names.",
+    "evidence": {
+      "P1 = P7": [
+        "DMSO",
+        "REF_activator",
+        "cmpdA",
+        "cmpdB",
+        "cmpdC",
+        "cmpdD",
+        "cmpdE"
+      ]
+    },
+    "affected": [
+      "P1",
+      "P7"
+    ]
+  },
+  {
+    "severity": "critical",
+    "check": "qc.window_inverted",
+    "message": "On these plates the positive control does not move in the same direction as on the other plates: the assay failed or the controls are swapped.",
+    "evidence": {
+      "window_by_plate": {
+        "P1": 80.417122,
+        "P2": 79.145537,
+        "P3": 79.355345,
+        "P4": 108.351795,
+        "P5": 98.783923,
+        "P6": -66.26392,
+        "P7": 80.417122
+      }
+    },
+    "affected": [
+      "P6"
+    ]
+  },
+  {
+    "severity": "critical",
+    "check": "qc.profile_disagrees",
+    "message": "On these plates the ranking of conditions does not resemble the other plates (Spearman < 0.2 against the median of the rest). The plate may have failed, been mislabelled, or had its layout swapped.",
+    "evidence": {
+      "spearman": {
+        "P6": -0.285714
+      }
+    },
+    "affected": [
+      "P6"
+    ]
+  },
+  {
+    "severity": "warning",
+    "check": "labels.whitespace",
+    "message": "Condition labels with leading/trailing spaces were found; they were stripped.",
+    "evidence": {
+      "labels": [
+        "dmso "
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "labels.near_duplicate",
+    "message": "Some condition labels look like spelling variants of each other. If they are the same condition, the data are split; if not, confirm the naming is intentional.",
+    "evidence": {
+      "pairs": [
+        [
+          "DMSO",
+          "dmso",
+          1.0
+        ]
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "design.incomplete",
+    "message": "8 plate x condition combinations have no data. Paired/blocked comparisons lose those plates.",
+    "evidence": {
+      "missing": [
+        [
+          "P1",
+          "dmso"
+        ],
+        [
+          "P2",
+          "dmso"
+        ],
+        [
+          "P4",
+          "dmso"
+        ],
+        [
+          "P5",
+          "dmso"
+        ],
+        [
+          "P6",
+          "dmso"
+        ],
+        [
+          "P7",
+          "dmso"
+        ],
+        [
+          "P8",
+          "REF_activator"
+        ],
+        [
+          "P8",
+          "dmso"
+        ]
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "design.few_units",
+    "message": "Conditions measured on fewer than 3 independent plates.",
+    "evidence": {
+      "units_per_condition": {
+        "dmso": 1
+      }
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "units.outlier",
+    "message": "Plate means far from the other plates for the same condition (|robust z| > 3.5).",
+    "evidence": {
+      "outliers": [
+        {
+          "plate": "P6",
+          "condition": "DMSO",
+          "value": 74.894595,
+          "robust_z": 99.4
+        },
+        {
+          "plate": "P4",
+          "condition": "REF_activator",
+          "value": 119.337788,
+          "robust_z": 25.07
+        },
+        {
+          "plate": "P5",
+          "condition": "REF_activator",
+          "value": 111.618217,
+          "robust_z": 18.33
+        },
+        {
+          "plate": "P6",
+          "condition": "REF_activator",
+          "value": 8.630675,
+          "robust_z": -71.53
+        },
+        {
+          "plate": "P5",
+          "condition": "cmpdC",
+          "value": 61.955504,
+          "robust_z": 5.35
+        },
+        {
+          "plate": "P6",
+          "condition": "cmpdC",
+          "value": 49.65387,
+          "robust_z": -12.45
+        }
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "drift.edge_effect",
+    "message": "Edge wells differ from interior wells after removing condition effects (evaporation or temperature gradient). Check whether any condition sits only on the edge.",
+    "evidence": {
+      "plates": {
+        "P4": {
+          "edge_minus_interior_in_SD": 0.60702,
+          "p": 0.008542
+        }
+      }
+    },
+    "affected": [
+      "P4"
+    ]
+  },
+  {
+    "severity": "warning",
+    "check": "batch.lot",
+    "message": "Plates from these lots sit systematically away from the others across conditions (shift > 3 plate-to-plate SDs). Confounded with anything else run on those plates.",
+    "evidence": {
+      "lots": {
+        "A": {
+          "n_plates": 6,
+          "plates": [
+            "P1",
+            "P2",
+            "P3",
+            "P4",
+            "P7",
+            "P8"
+          ],
+          "shift": 5.867206,
+          "shift_units": "% vs other lots",
+          "shift_in_plate_SDs": 0.324295,
+          "mannwhitney_p": 1.0
+        },
+        "B": {
+          "n_plates": 2,
+          "plates": [
+            "P5",
+            "P6"
+          ],
+          "shift": -5.542043,
+          "shift_units": "% vs other lots",
+          "shift_in_plate_SDs": -12.229578,
+          "mannwhitney_p": 1.0
+        }
+      }
+    },
+    "affected": [
+      "P5",
+      "P6"
+    ]
+  },
+  {
+    "severity": "warning",
+    "check": "drift.control_chart",
+    "message": "Control 'DMSO' is out of statistical control across plates (order: plate_order/date).",
+    "evidence": {
+      "violations": [
+        [
+          "P5",
+          "beyond 3 SD"
+        ],
+        [
+          "P6",
+          "beyond 3 SD"
+        ],
+        [
+          "P6",
+          "2 consecutive beyond 2 SD, same side"
+        ]
+      ],
+      "trend_spearman": 0.09581,
+      "trend_p": 0.821452,
+      "centre": 10.719388,
+      "robust_sd": 0.645657
+    },
+    "affected": [
+      "P5",
+      "P6"
+    ]
+  },
+  {
+    "severity": "warning",
+    "check": "drift.control_chart",
+    "message": "Control 'REF_activator' is out of statistical control across plates (order: plate_order/date).",
+    "evidence": {
+      "violations": [
+        [
+          "P4",
+          "beyond 3 SD"
+        ],
+        [
+          "P5",
+          "beyond 3 SD"
+        ],
+        [
+          "P5",
+          "2 consecutive beyond 2 SD, same side"
+        ],
+        [
+          "P6",
+          "beyond 3 SD"
+        ]
+      ],
+      "trend_spearman": 0.036037,
+      "trend_p": 0.938861,
+      "centre": 90.6093,
+      "robust_sd": 1.146153
+    },
+    "affected": [
+      "P4",
+      "P5",
+      "P6"
+    ]
+  },
+  {
+    "severity": "warning",
+    "check": "stats.pseudoreplication_risk",
+    "message": "Comparisons that look significant only if individual observations (median 16 per plate) are treated as independent. The unit of replication is the plate; report plate-level statistics.",
+    "evidence": {
+      "comparisons": [
+        {
+          "a": "DMSO",
+          "b": "cmpdE",
+          "p_if_observations_treated_as_independent": 0.010721,
+          "p_raw": 0.42397
+        }
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "stats.fragile",
+    "message": "Conclusions that change (significant <-> not significant) when a single plate is dropped. These depend on one plate and should not be reported as robust.",
+    "evidence": {
+      "comparison: plates whose removal flips it": {
+        "DMSO vs cmpdA": [
+          "P1",
+          "P2",
+          "P3",
+          "P4",
+          "P7",
+          "P8"
+        ]
+      }
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "stats.sensitivity_exclusion",
+    "message": "Sensitivity analysis without plates ['P6']: F(7,35) = 260.27, P = 3.068e-28. Conclusions that change: ['DMSO vs cmpdB', 'cmpdA vs cmpdB', 'cmpdA vs cmpdC', 'cmpdA vs dmso', 'cmpdB vs cmpdC', 'cmpdB vs cmpdD', 'cmpdB vs dmso', 'cmpdC vs dmso'].",
+    "evidence": {
+      "excluded": [
+        "P6"
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "warning",
+    "check": "fit.needs_review",
+    "message": "2 of 5 curve fits need a person to look at them.",
+    "evidence": {
+      "fits": [
+        {
+          "n_points": 128,
+          "n_conc": 8,
+          "converged": true,
+          "flags": [
+            "EC50 poorly determined (95% CI wider than ~10-fold)",
+            "EC50 outside tested range (extrapolated)",
+            "poor fit R2=0.66",
+            "a plateau is not reached within the tested range"
+          ],
+          "hill": 0.663268,
+          "logEC50": 0.706257,
+          "EC50": 5.084601,
+          "EC50_ci_low": 0.0,
+          "EC50_ci_high": 1e+300,
+          "R2": 0.660513,
+          "condition": "cmpdD"
+        },
+        {
+          "n_points": 128,
+          "n_conc": 8,
+          "converged": true,
+          "flags": [
+            "EC50 poorly determined (95% CI wider than ~10-fold)",
+            "implausible Hill slope -16.66",
+            "poor fit R2=0.02"
+          ],
+          "hill": -16.657909,
+          "logEC50": -5.596145,
+          "EC50": 3e-06,
+          "EC50_ci_low": 0.0,
+          "EC50_ci_high": 1e+300,
+          "R2": 0.017419,
+          "condition": "cmpdE"
+        }
+      ]
+    },
+    "affected": []
+  },
+  {
+    "severity": "info",
+    "check": "stats.model",
+    "message": "Condition effect, plate as block, on 8 plate means: F(7,41) = 17.79, P = 1.342e-10. Pairwise: Tukey(-Kramer).",
+    "evidence": {},
+    "affected": []
+  }
+]

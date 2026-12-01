@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# never commit lab data: keep real datasets outside the repo
+*.xlsx
+*.prism
+*.pzfx
