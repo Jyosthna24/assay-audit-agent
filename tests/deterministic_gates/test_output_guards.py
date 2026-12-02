@@ -4,7 +4,7 @@ Each guard must (a) stay quiet on a correct, honest attempt and (b) fire on a
 planted violation: tampered raw data, a self-contradicting verdict, and a
 number in the write-up that no code computed.
 
-python tests/test_guards.py
+python tests/deterministic_gates/test_output_guards.py
 """
 import json
 import shutil
@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "evals"))
 import guards  # noqa: E402
 import make_tasks  # noqa: E402

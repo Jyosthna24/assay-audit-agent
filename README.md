@@ -18,6 +18,8 @@ These problems produce confident, wrong conclusions. This agent is built to catc
 
 ## Design: an LLM for judgement, code for reproducibility
 
+**All deterministic gates in one place:** [`tests/deterministic_gates/`](tests/deterministic_gates/README.md)
+
 | Layer | File | Role |
 |---|---|---|
 | **Agent** (Claude Code skill) | [`skill/assay-audit/SKILL.md`](skill/assay-audit/SKILL.md) | Reads unfamiliar raw files. Works out the experiment and its **independent unit**. Writes an adapter that turns the files into one tidy table, and records every assumption. Runs the checks, then **goes back into the raw data** to confirm or explain each flag. Writes a verdict: what can be trusted, what cannot, and what to do next. |
@@ -167,11 +169,11 @@ python tests/test_eval_harness.py
 | **Verdict consistency** | `true_n` is outside 1 to the number of plate files; plates were merged without the duplicated-plates flag (or flagged without merging); the claim is "supported" but not significant; the replicate unit is a cell, well or field; a suspect plate does not exist; inverted controls are flagged without naming a plate; more conditions are reported than labels exist. |
 | **Numbers grounded** | a number in the agent's write-up (`AUDIT_SUMMARY.md` or the verdict notes) does not match, at the precision written, any number in a file the code computed. Catches made-up P values, Z′ or effect sizes. |
 
-`run_eval.py` runs the guards on every attempt and reports them next to the grade. [`tests/test_guards.py`](tests/test_guards.py) plants each violation and checks the guard fires, and checks that the honest reference agent passes every guard on every task (no false alarms).
+`run_eval.py` runs the guards on every attempt and reports them next to the grade. [`tests/deterministic_gates/test_output_guards.py`](tests/deterministic_gates/test_output_guards.py) plants each violation and checks the guard fires, and checks that the honest reference agent passes every guard on every task (no false alarms).
 
 ```
 python evals/guards.py <attempt_folder> --original <task_folder>
-python tests/test_guards.py
+python tests/deterministic_gates/test_output_guards.py
 ```
 
 **What the benchmark found in my own tool, and the fix.**
