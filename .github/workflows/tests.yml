@@ -27,3 +27,5 @@ jobs:
         run: python tests/test_drc_benchmark.py
       - name: Agent eval harness
         run: python tests/test_eval_harness.py
+      - name: Agent output guards
+        run: python tests/test_guards.py

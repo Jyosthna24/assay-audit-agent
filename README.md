@@ -159,6 +159,21 @@ python evals/run_eval.py --agent claude --k 3       # Claude Code + the skill (n
 python tests/test_eval_harness.py
 ```
 
+**Deterministic guards on every agent answer.** The grader needs a truth file, so it only works on benchmark tasks. [`guards.py`](evals/guards.py) needs no truth, so it can also run on real data. It checks whether an answer is *allowed*, not whether it is right:
+
+| Guard | Fails when |
+|---|---|
+| **Raw data unchanged** | any raw file or `request.md` differs (SHA-256) from the original after the agent ran, or a file was added or deleted. The agent may never "fix" data. |
+| **Verdict consistency** | `true_n` is outside 1 to the number of plate files; plates were merged without the duplicated-plates flag (or flagged without merging); the claim is "supported" but not significant; the replicate unit is a cell, well or field; a suspect plate does not exist; inverted controls are flagged without naming a plate; more conditions are reported than labels exist. |
+| **Numbers grounded** | a number in the agent's write-up (`AUDIT_SUMMARY.md` or the verdict notes) does not match, at the precision written, any number in a file the code computed. Catches made-up P values, Z′ or effect sizes. |
+
+`run_eval.py` runs the guards on every attempt and reports them next to the grade. [`tests/test_guards.py`](tests/test_guards.py) plants each violation and checks the guard fires, and checks that the honest reference agent passes every guard on every task (no false alarms).
+
+```
+python evals/guards.py <attempt_folder> --original <task_folder>
+python tests/test_guards.py
+```
+
 **What the benchmark found in my own tool, and the fix.**
 
 1. **The bug.** The first run gave the reference agent only 28% (0 / 9 trap-and-twin pairs). It caught every trap, but **wrongly merged genuine plates on 13 / 18 tasks**.

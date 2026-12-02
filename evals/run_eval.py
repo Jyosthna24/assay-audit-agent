@@ -31,6 +31,7 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from grade import FIELDS, grade, load_verdict, wrong_fields  # noqa: E402
+import guards  # noqa: E402
 
 AGENTS = {
     "reference": [sys.executable, str(HERE / "agents" / "reference_agent.py"), "{workdir}"],
@@ -45,15 +46,17 @@ def run_attempt(cmd, task_dir, keep_dir, timeout):
     workdir = Path(tempfile.mkdtemp(prefix="assay_eval_")) / task_dir.name
     shutil.copytree(task_dir, workdir)
     rc, secs = _execute(cmd, workdir, timeout)
+    guard = guards.check(workdir, before=guards.snapshot(task_dir))
     shutil.rmtree(keep_dir, ignore_errors=True)
     keep_dir.mkdir(parents=True, exist_ok=True)
+    (keep_dir / "guards.json").write_text(json.dumps(guard, indent=2, ensure_ascii=False), encoding="utf-8")
     for name in ("audit/verdict.json", "audit/AUDIT_SUMMARY.md", "audit/assumptions.md",
                  "agent_stdout.log", "agent_stderr.log", "trace.jsonl"):
         src = workdir / name
         if src.exists():
             shutil.copy2(src, keep_dir / Path(name).name)
     shutil.rmtree(workdir.parent, ignore_errors=True)
-    return rc, secs
+    return rc, secs, guard
 
 
 def _execute(cmd, workdir, timeout):
@@ -80,6 +83,9 @@ def summarise(res, k):
     lines.append(f"Attempts: {len(res)} ({res.task.nunique()} tasks x k={k})")
     lines.append(f"Pass rate (pass@1, mean over attempts): {overall:.1%}")
     lines.append(f"pass^{k} (task passed on all {k} attempts): {by_task.pass_all_k.mean():.1%}")
+    if "guards_pass" in res:
+        lines.append(f"Guards passed (raw data unchanged, verdict consistent, numbers grounded): "
+                     f"{res['guards_pass'].mean():.1%} of attempts")
     lines.append("")
     fam = by_task.groupby("family").agg(tasks=("pass_rate", "size"), pass_rate=("pass_rate", "mean"),
                                         pass_all_k=("pass_all_k", "mean"))
@@ -136,14 +142,17 @@ def main(argv=None):
         truth = json.loads((root / "truth" / f"{tid}.json").read_text(encoding="utf-8"))
         for i in range(1, args.k + 1):
             keep = out / "runs" / tid / f"run{i}"
-            rc, secs = run_attempt(cmd, root / "tasks" / tid, keep, args.timeout)
+            rc, secs, guard = run_attempt(cmd, root / "tasks" / tid, keep, args.timeout)
             v, err = load_verdict(keep / "verdict.json")
             g = grade(v, truth, err)
+            violations = "; ".join(p for k, ps in guard.items() if k != "pass" for p in ps)
             rows.append({"task": tid, "family": truth["family"], "seed": tid.split("__s")[-1], "run": i,
                          "exit": rc, "seconds": round(secs, 1), **{f: g[f] for f in FIELDS},
-                         "pass": g["pass"], "wrong": ",".join(wrong_fields(g)), "error": g["error"]})
+                         "pass": g["pass"], "wrong": ",".join(wrong_fields(g)), "error": g["error"],
+                         "guards_pass": guard["pass"], "guard_violations": violations})
             mark = "PASS" if g["pass"] else "FAIL"
-            print(f"{mark}  {tid:28s} run{i}  {secs:6.1f}s  {rows[-1]['wrong'] or ''} {err or ''}".rstrip())
+            gmark = "" if guard["pass"] else f"  GUARD: {violations}"
+            print(f"{mark}  {tid:28s} run{i}  {secs:6.1f}s  {rows[-1]['wrong'] or ''} {err or ''}{gmark}".rstrip())
     res = pd.DataFrame(rows)
     out.mkdir(parents=True, exist_ok=True)
     res.to_csv(out / "results.csv", index=False)

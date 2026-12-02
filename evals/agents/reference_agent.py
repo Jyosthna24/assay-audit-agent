@@ -106,6 +106,11 @@ def main(workdir):
             a.append(m[pos]); b.append(m[canon])
     p = stats.ttest_rel(b, a).pvalue if len(a) >= 2 else 1.0
     sig = bool(p < 0.05)
+    # every number the verdict's notes quote is saved by code first (checked by evals/guards.py)
+    (wd / "audit" / "out" / "verdict_stats.json").write_text(json.dumps(
+        {"p_value": float(p), "n_units_tested": len(a), "true_n": len(units),
+         "mean_positive": float(np.mean(a)) if a else None, "mean_test": float(np.mean(b)) if b else None}),
+        encoding="utf-8")
     write_verdict(wd, {
         "true_n": len(units),
         "replicate_unit": "plate",
