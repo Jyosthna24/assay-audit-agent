@@ -1,0 +1,43 @@
+Agent: naive
+Attempts: 18 (18 tasks x k=1)
+Pass rate (pass@1, mean over attempts): 44.4%
+pass^1 (task passed on all 1 attempts): 44.4%
+
+By family:
+                     tasks  pass_rate  pass_all_k
+family                                           
+label_variant            3         0%          0%
+label_variant_cf         3       100%        100%
+split_plates             3         0%          0%
+split_plates_cf          3        67%         67%
+swapped_controls         3         0%          0%
+swapped_controls_cf      3       100%        100%
+
+Trap AND its counterfactual both passed on every attempt (right for the right reason):
+family
+label_variant      0%
+split_plates       0%
+swapped_controls   0%
+
+Per-field accuracy:
+schema            100%
+true_n             83%
+replicate_unit    100%
+n_conditions       83%
+significant        78%
+claim_supported    78%
+flags_required     50%
+flags_forbidden   100%
+suspect_plates     50%
+
+Failed attempts (task, run: wrong fields / error):
+  label_variant__s101 run1: n_conditions,flags_required
+  label_variant__s102 run1: n_conditions,flags_required
+  label_variant__s103 run1: n_conditions,flags_required
+  split_plates__s101 run1: true_n,significant,claim_supported,flags_required
+  split_plates__s102 run1: true_n,significant,claim_supported,flags_required
+  split_plates__s103 run1: true_n,significant,claim_supported,flags_required
+  split_plates_cf__s102 run1: significant,claim_supported
+  swapped_controls__s101 run1: flags_required,suspect_plates
+  swapped_controls__s102 run1: flags_required,suspect_plates
+  swapped_controls__s103 run1: flags_required,suspect_plates

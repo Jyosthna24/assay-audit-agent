@@ -26,8 +26,9 @@ The agent never "fixes" data. Exclusions are run as sensitivity analyses next to
 ## What it checks
 - **Provenance:**
   - identical measurement values shared between "independent" plates (copies or re-analyses)
-  - plates that agree within pure sampling error on every condition (random splits of one plate, or wells labelled as plates)
+  - "plates" holding interleaved pieces of one acquisition's object numbering (needs `well` + `object_id`; exact evidence)
   - identical plate means
+  - plates whose means look like one plate split in parts (a likelihood ratio against independent plates). This is a **warning only**: means alone cannot prove it (see the benchmark below).
 - **Validation before analysis:**
   - missing or non-numeric values
   - label variants (`DMSO` vs `dmso `, µ micro sign vs μ Greek mu)
@@ -117,6 +118,76 @@ python skill/assay-audit/scripts/drc_triage.py --data tidy.csv --config drc_conf
 python tests/test_drc_benchmark.py
 ```
 An example report is in [`examples/drc_panel/out/drc_report.html`](examples/drc_panel/out/drc_report.html), with the curve panel at [`examples/drc_panel/out/figures/drc_panel.png`](examples/drc_panel/out/figures/drc_panel.png).
+
+## Benchmarking the agent itself
+The benchmarks above test the deterministic code. [`evals/`](evals) tests the **whole agent**: it gives the agent raw files and a claim to check, then grades the agent's answer with deterministic code.
+
+**Tasks.** [`make_tasks.py`](evals/make_tasks.py) generates single-cell plate data with a known truth.
+- Each task folder contains raw CSVs and a `request.md`. The request is a normal-sounding claim, for example: "Drug adds to ETI, significant, n = 7 plates".
+- The trap is in the data, not in the question. There are three trap families:
+
+| Family | What is planted |
+|---|---|
+| `split_plates` | 7 files, really 3 plates: random thirds of one plate, a re-export of another, halves of a third |
+| `swapped_controls` | one plate with its DMSO and ETI labels swapped |
+| `label_variant` | `µM` (micro sign) vs `μM` (Greek mu) splits one condition in two |
+
+- **Every trap has a counterfactual twin.** The twin uses the same generator and the same request, but has no trap. An agent only scores on a family if it flags the trap when it is there *and* stays quiet when it is not, so it has to be right for the right reason.
+- **The truth for `significant` is the correct plate-level analysis on the true independent plates.** Seeds where that P value would be borderline (0.005–0.25) are skipped, so every graded answer is unambiguous.
+
+**Grading.** [`grade.py`](evals/grade.py) uses no LLM judge.
+- The agent must commit to a structured `audit/verdict.json`, with `true_n`, `replicate_unit`, `n_conditions`, `significant`, `claim_supported`, flags from a fixed vocabulary, and `suspect_plates`.
+- A task passes only if every field is right. Each trap's flag is required, and the flags of the other traps are forbidden.
+- The free-text summary is not graded, so a persuasive but wrong write-up cannot score.
+
+**Running.** [`run_eval.py`](evals/run_eval.py) runs each task k times. Each attempt gets a fresh temporary folder outside the repo, so the agent cannot find the truth files. The run reports:
+- pass rate
+- pass^k, the share of tasks passed on all k attempts
+- the share of trap-and-twin pairs passed together
+- per-field accuracy
+- every failed attempt, with the fields it got wrong
+
+For the Claude agent, the full transcript is saved to `trace.jsonl`.
+
+```
+python evals/make_tasks.py                          # 6 families x 3 seeds = 18 tasks
+python evals/run_eval.py --agent naive              # lower baseline
+python evals/run_eval.py --agent reference          # audit script + scripted judgement
+python evals/run_eval.py --agent claude --k 3       # Claude Code + the skill (needs the CLI)
+python tests/test_eval_harness.py
+```
+
+**What the benchmark found in my own tool, and the fix.**
+
+1. **The bug.** The first run gave the reference agent only 28% (0 / 9 trap-and-twin pairs). It caught every trap, but **wrongly merged genuine plates on 13 / 18 tasks**.
+    - The `provenance.indistinguishable_plates` check treated "means agree within sampling error (P > 0.05)" as proof that two plates were one plate split in parts.
+    - With 10–21 plate pairs per dataset, some genuine plates match by coincidence.
+    - The planted-fault benchmark and the real datasets never showed this, because neither had clean counterfactual twins.
+2. **Diagnosis** (development seeds 1–5 only).
+    - I replaced the P value with a likelihood ratio: "same plate" against "independent plates", with plate and plate × condition variance estimated from the dataset itself.
+    - With 3 conditions per plate, no threshold works. A threshold that finds most splits also flags most clean datasets.
+    - Some genuine pairs scored a ratio of 801, above every true split (at most 158).
+    - **Means alone cannot prove that two plates are one.**
+3. **The fix.**
+    - **The means-based check is now a warning.** It ranks pairs by likelihood ratio and says it cannot prove a split.
+    - **A new critical check uses exact evidence.** Instrument exports number the objects (cells) in each well. Independent plates each start their own numbering. Random subsets of one acquisition hold disjoint, gappy pieces of the same numbering that fill each other's gaps.
+    - **Tasks v2.** The generated tasks now carry the `well` and `object_id` columns a real export has. Measurement values and truth are unchanged. In v1, the split trap could not be solved reliably from the data given, which is a task-design error.
+    - **The reference agent merges plates only on critical (exact) evidence.**
+4. **Held-out result** (seeds 101–103, never looked at during development):
+
+| Agent | Pass rate | Trap and twin both passed |
+|---|---|---|
+| naive: one file = one plate, t-test on cells | 44% | 0 / 9 |
+| reference, before the fix (same v2 tasks) | 39% | 1 / 9 |
+| **reference, after the fix** | **100%** | **9 / 9** |
+
+5. **No regressions elsewhere.**
+    - The planted-fault benchmark is unchanged: 9 / 10 caught, no clean plate accused.
+
+**What 100% does and does not mean.**
+- It shows the deterministic checks can solve these tasks when the evidence is in the data.
+- It does not show that an LLM agent will find and use that evidence. That is what `--agent claude` measures.
+- The tasks are still simple: three trap types, clean ID numbering, 3 conditions. The next step is harder families, such as IDs re-numbered on export, so only means remain, or several traps in one dataset.
 
 ## Use
 

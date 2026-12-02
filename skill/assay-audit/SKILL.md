@@ -36,7 +36,10 @@ raw sheets.
 ### 3. Write an adapter -> tidy table
 Write `audit/adapter.py` that reads the raw files and writes `audit/tidy.csv` with:
 - required `plate, condition, value`
-- optional `well, unit_id, conc, run_order, date, lot, group, source_file`
+- optional `well, object_id, unit_id, conc, run_order, date, lot, group, source_file`
+
+Keep identifiers the instrument exported. With `well` + `object_id` (cell or object number within
+the well), the audit can prove that two "plates" are subsets of one acquisition. Means alone cannot.
 
 Rules:
 - Keep one readout per audit run. If files mix readouts (e.g. different time windows or
@@ -96,6 +99,12 @@ The script flags; you decide. For each flag, go back to the source file and dete
 real, and why. Typical follow-ups:
 - `provenance.shared_values`: open both groups' raw rows. Are they the same cells? A random split of one
   plate? A re-analysis? Then state how many truly independent plates exist.
+- `provenance.complementary_object_ids` (critical): the plates hold interleaved pieces of one
+  acquisition's object numbering. Treat them as one unit.
+- `provenance.indistinguishable_plates` (warning): the means look like one plate split in parts, but
+  independent plates with similar offsets look the same. It is a prompt, not proof. Look for exact
+  evidence: shared values, IDs, barcodes, acquisition times, file history. Merge plates in the
+  verdict only on exact evidence. Otherwise keep them separate and say the question is open.
 - `qc.window_inverted` / `qc.profile_disagrees`: look at that plate's raw values and its layout.
   Failed plate, swapped layout, or wrong label?
 - `stats.fragile` / `stats.sensitivity_exclusion`: which plate carries the result, and is that plate
@@ -111,6 +120,32 @@ Short, for the scientist and their PI:
 4. **Claims**: each claim and whether the data support it.
 5. **What to do next**: re-acquire, re-analyse, exclude with a stated reason, or report as is.
 6. **Assumptions** (link to assumptions.md), and what this audit did not check.
+
+### 8. Write the machine-readable verdict: `audit/verdict.json`
+The same conclusions as the summary, as fields a program can check. Commit to each value;
+do not hedge in the JSON (put caveats in `notes` and the summary).
+```json
+{
+  "true_n": 3,
+  "replicate_unit": "plate",
+  "n_conditions": 3,
+  "significant": false,
+  "claim_supported": false,
+  "flags": ["resampled_or_duplicated_plates", "pseudoreplication_risk"],
+  "suspect_plates": [],
+  "notes": "one or two sentences"
+}
+```
+- `true_n`: independent units after provenance checks (splits, copies and re-analyses of one plate
+  count once). Count plates with QC problems; they are still independent units.
+- `n_conditions`: distinct conditions after merging labels that are the same condition written two ways.
+- `significant`: the requested comparison at the level of the independent unit (alpha 0.05),
+  after merging label variants and leaving out plates whose controls are inverted or swapped.
+- `claim_supported`: whether the stated claim (direction and significance) holds.
+- `flags`: only from this list, and only when you confirmed the problem in the raw data:
+  `resampled_or_duplicated_plates`, `control_window_inverted`, `label_variants`,
+  `pseudoreplication_risk`, `missing_or_empty_data`, `outlier_plate`, `other`.
+- `suspect_plates`: plates whose controls are inverted or swapped (file or plate names), else `[]`.
 
 Then tell the user the bottom line and the path to `report.html` and `AUDIT_SUMMARY.md`.
 

@@ -61,6 +61,8 @@ DEFAULTS = {
     "plate_order": None,                # explicit order for control charts
     "exclude_plates": [],               # analysed as a sensitivity run only
     "dose_response": None,              # {"group_by": "group", "fit_per": "pooled"|"plate"}
+    "split_lr_warn": 10,                # LR 'one plate split' vs 'independent plates' that triggers a warning
+    "figures": True,                    # False: skip figures (faster batch runs)
 }
 
 
@@ -372,6 +374,75 @@ class Audit:
                        affected=plates)
         self.shared_value_hits = hits
         self._indistinguishable_plates()
+        self._complementary_object_ids()
+
+    @staticmethod
+    def _split_likelihood_ratios(g, t):
+        """For each plate pair: LR of its condition-mean differences under 'same plate' (sampling
+        error only) vs 'independent plates' (plus plate offset and plate x condition variance,
+        estimated by two-way moments from all plates). Also the largest LR the design could give."""
+        M = g["mean"].unstack(); V = (g["var"] / g["size"]).unstack()
+        full = M.dropna(axis=1)
+        lr = np.full(len(t), np.nan); lrmax = np.full(len(t), np.nan)
+        if full.shape[0] < 3 or full.shape[1] < 2:
+            return lr, lrmax
+        P, K = full.shape
+        resid = full.sub(full.mean(axis=0), axis=1).sub(full.mean(axis=1), axis=0) + full.values.mean()
+        ms_res = float((resid.values ** 2).sum()) / ((P - 1) * (K - 1))
+        ms_plate = K * float(full.mean(axis=1).var(ddof=1))
+        vbar = float(V[full.columns].values.mean())
+        s_int = max(ms_res - vbar, 0.0)
+        s_off = max((ms_plate - ms_res) / K, 0.0)
+        for i, (a, b) in enumerate(zip(t.plate_a, t.plate_b)):
+            cols = [c for c in full.columns if np.isfinite(V.loc[a, c]) and np.isfinite(V.loc[b, c])]
+            k = len(cols)
+            if k < 2:
+                continue
+            d = (M.loc[a, cols] - M.loc[b, cols]).to_numpy(float)
+            S = np.diag((V.loc[a, cols] + V.loc[b, cols]).to_numpy(float))
+            G = S + 2 * s_int * np.eye(k) + 2 * s_off * np.ones((k, k))
+            ll_s = stats.multivariate_normal(np.zeros(k), S).logpdf(d)
+            ll_g = stats.multivariate_normal(np.zeros(k), G).logpdf(d)
+            lr[i] = math.exp(min(ll_s - ll_g, 700))
+            lrmax[i] = math.exp(min(0.5 * (np.linalg.slogdet(G)[1] - np.linalg.slogdet(S)[1]), 700))
+        return lr, lrmax
+
+    def _complementary_object_ids(self):
+        """Exact provenance evidence from identifiers. Instrument exports number the objects (cells)
+        in each well. Independent plates each have their own complete numbering, so two plates'
+        (well, object_id) keys overlap heavily. Random subsets of ONE acquisition instead hold
+        disjoint, gappy pieces of the same numbering that fill each other's gaps."""
+        df = self.df
+        if not {"well", "object_id"} <= set(df.columns):
+            return
+        ids = pd.to_numeric(df["object_id"], errors="coerce")
+        d = df.assign(object_id=ids).dropna(subset=["object_id"])
+        keys = {p: set(zip(s["well"].astype(str), s["object_id"].astype(int))) for p, s in d.groupby("plate")}
+
+        def gap(k):
+            per = {}
+            for w, o in k:
+                per.setdefault(w, []).append(o)
+            tot = sum(max(v) for v in per.values())
+            return 1 - sum(len(v) for v in per.values()) / tot if tot else 0.0
+        gaps = {p: gap(k) for p, k in keys.items()}
+        hits = []
+        for a, b in itertools.combinations(sorted(keys), 2):
+            ka, kb = keys[a], keys[b]
+            if not ka or not kb or not ({w for w, _ in ka} & {w for w, _ in kb}):
+                continue
+            overlap = len(ka & kb) / min(len(ka), len(kb))
+            g_union = gap(ka | kb)
+            if overlap < 0.01 and min(gaps[a], gaps[b]) > 0.2 and g_union < min(gaps[a], gaps[b]) - 0.1:
+                hits.append({"plate_a": a, "plate_b": b, "id_overlap": round(overlap, 4),
+                             "gap_a": round(gaps[a], 3), "gap_b": round(gaps[b], 3),
+                             "gap_combined": round(g_union, 3)})
+        if hits:
+            self.F.add("critical", "provenance.complementary_object_ids",
+                       "These 'plates' hold disjoint pieces of the SAME object numbering: each has gaps in its "
+                       "(well, object_id) sequence that the other fills. Independent plates each number their "
+                       "own objects from the start. These are subsets of one acquisition, not independent replicates.",
+                       {"pairs": hits}, affected=sorted({h["plate_a"] for h in hits} | {h["plate_b"] for h in hits}))
 
     def _indistinguishable_plates(self):
         """Independent plates differ by more than sampling error (plate effects). Two 'plates'
@@ -401,18 +472,27 @@ class Audit:
         if not rows:
             return
         t = pd.DataFrame(rows)
-        self.tables["plate_pair_similarity"] = t
         # median pair: what normal plate-to-plate difference looks like in this dataset
         typical = t["chi2"].median() / t["n_conditions"].median()
-        sus = t[(t["p_no_plate_difference"] > 0.05)]
+        # Likelihood ratio 'one plate split in parts' vs 'two independent plates', with independent
+        # plate differences modelled from this dataset's own plate and plate x condition variance.
+        # Means alone are weak evidence when there are few conditions: two genuine plates with
+        # similar offsets look like a split (benchmark: evals/). So this is a WARNING that asks for
+        # the acquisition metadata, never proof. Exact evidence (shared values, complementary
+        # object IDs) is what makes a provenance finding critical.
+        t["lr_same_plate"], t["lr_max_possible"] = self._split_likelihood_ratios(g, t)
+        self.tables["plate_pair_similarity"] = t
+        sus = t[(t["p_no_plate_difference"] > 0.05) & (t["lr_same_plate"] >= self.cfg["split_lr_warn"])]
         if len(sus) and typical > 3:
-            self.F.add("critical", "provenance.indistinguishable_plates",
-                       "These plate pairs agree within pure sampling error on every condition, while "
-                       f"typical plate pairs in this dataset differ by ~{typical:.0f}x sampling variance. "
-                       "That is what subsets of ONE plate look like (random splits, re-analyses, wells of "
-                       "one plate labelled as plates). They are probably not independent replicates.",
-                       {"pairs": sus.round(4).to_dict(orient="records"),
-                        "typical_chi2_per_condition": typical},
+            self.F.add("warning", "provenance.indistinguishable_plates",
+                       "These plate pairs agree within sampling error and are more likely under 'one plate "
+                       f"split in parts' than under 'two independent plates' (likelihood ratio >= "
+                       f"{self.cfg['split_lr_warn']:g}). Means alone CANNOT prove this: independent plates with "
+                       "similar offsets look the same, especially with few conditions. Check acquisition IDs, "
+                       "barcodes, object or cell IDs and the file history of these plates.",
+                       {"pairs": sus.sort_values("lr_same_plate", ascending=False).round(4).to_dict(orient="records"),
+                        "typical_chi2_per_condition": typical,
+                        "largest_ratio_this_design_can_give": float(t["lr_max_possible"].median())},
                        affected=sorted(set(sus.plate_a) | set(sus.plate_b)))
         ratio = (t["chi2"] / t["n_conditions"]) / typical if typical > 0 else None
         if ratio is not None and typical > 3:
@@ -943,7 +1023,7 @@ class Audit:
     def run(self):
         steps = [self.check_labels, self.check_design, self.check_duplicated_data, self.unit_means,
                  self.plate_qc, self.profile_consistency, self.drift_and_batch, self.statistics,
-                 self.dose_response, self.figures]
+                 self.dose_response] + ([self.figures] if self.cfg["figures"] else [])
         for s in steps:
             try:
                 s()
