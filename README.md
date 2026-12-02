@@ -1,5 +1,7 @@
 # assay-audit-agent
 
+[![tests](https://github.com/Jyosthna24/assay-audit-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/Jyosthna24/assay-audit-agent/actions/workflows/tests.yml)
+
 An AI agent that audits **any** plate-based experimental dataset (cell imaging, plate reader, qPCR, ELISA, dose-response; single-cell or well-level) **before** its results are trusted, plotted or written up.
 
 The question it answers: *does the result follow from the data, and how many independent replicates are there really?*
